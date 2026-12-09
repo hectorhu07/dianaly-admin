@@ -5,6 +5,7 @@ import type { Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { PosService } from './pos.service';
+const {verifySyncRequest}=require('./sync-device.cjs');
 const COOKIE='dianaly_session';
 @Controller('api')
 class PosController {
@@ -16,7 +17,8 @@ class PosController {
   const token=req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   const serverId=req.get('x-dianaly-server');
   if(!serverId)throw new ForbiddenException('Falta identificar el servidor vinculado.');
-  const response=await this.service.invoke(operation,body?.data,token,req.get('idempotency-key'),serverId,{deviceId:req.get('x-dianaly-device')||''});
+  const signed=['sync:snapshot','sync:apply'].includes(operation)&&verifySyncRequest({operation,data:body?.data,serverId,deviceId:req.get('x-dianaly-device'),timestamp:req.get('x-dianaly-timestamp'),signature:req.get('x-dianaly-signature'),requestKey:req.get('idempotency-key')});
+  const response=await this.service.invoke(operation,body?.data,token,req.get('idempotency-key'),serverId,{deviceId:req.get('x-dianaly-device')||''},signed);
   res.setHeader('Cache-Control','no-store');
   return {data:response.result,...(response.sessionToken?{sessionToken:response.sessionToken}:{})};
  }
