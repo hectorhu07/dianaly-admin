@@ -1,0 +1,30 @@
+{
+  "name": "dianaly-admin",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n API,ADMIN \"npm run dev -w @dianaly/api\" \"npm run dev -w @dianaly/admin\"",
+    "build": "npm run build -w @dianaly/api && npm run build -w @dianaly/admin",
+    "db:migrate": "node --env-file=.env tools/migrate.cjs",
+    "db:import": "node --env-file=.env tools/import-sqlite.cjs",
+    "test": "npm run build -w @dianaly/api && node --env-file=.env --test --test-concurrency=1 tests/*.test.cjs tests/*.test.mjs",
+    "test:browser": "node --env-file=.env tests/browser-check.cjs",
+    "package:hostinger": "node tools/package-hostinger.cjs"
+  },
+  "devDependencies": {
+    "@babel/generator": "^7.28.0",
+    "@babel/parser": "^7.28.0",
+    "@babel/traverse": "^7.28.0",
+    "@babel/types": "^7.28.0",
+    "@playwright/test": "^1.65.2",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "concurrently": "^9.2.0",
+    "sql.js": "^1.13.0",
+    "typescript": "^5.9.0"
+  }
+}

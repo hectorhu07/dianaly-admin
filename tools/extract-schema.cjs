@@ -1,0 +1,13 @@
+const fs=require('node:fs'),vm=require('node:vm'),os=require('node:os'),path=require('node:path');
+const {createRequire}=require('node:module');
+const original=path.resolve(process.argv[2]||'../maquillaje-pos/electron/main.cjs');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'dianaly-web-schema-'));
+const source=fs.readFileSync(original,'utf8');const localRequire=createRequire(original);
+const electron={app:{getPath:()=>temp,requestSingleInstanceLock:()=>true,whenReady:()=>({then(){}}),on(){}},ipcMain:{handle(){}}};
+const sandbox={require:n=>n==='electron'?electron:localRequire(n),__dirname:temp,Buffer,process,console};
+vm.runInNewContext(source+'\nthis.api={initDb,rows};',sandbox);
+(async()=>{await sandbox.api.initDb();const query=sandbox.api.rows;
+ const schema=query("SELECT name,sql,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'");
+ const tables=schema.filter(s=>s.type==='table').map(s=>({...s,columns:query(`PRAGMA table_info(${s.name})`),fks:query(`PRAGMA foreign_key_list(${s.name})`),indexes:query(`PRAGMA index_list(${s.name})`).map(i=>({...i,columns:query(`PRAGMA index_info(${i.name})`).map(c=>c.name)}))}));
+ fs.writeFileSync('database/legacy-schema.json',JSON.stringify({tables,views:schema.filter(s=>s.type==='view')},null,2));fs.rmSync(temp,{recursive:true,force:true});console.log('Extracted schema only. No customer data copied.');
+})().catch(e=>{console.error(e);process.exitCode=1});

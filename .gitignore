@@ -1,0 +1,13 @@
+node_modules/
+.next/
+dist/
+.DS_Store
+.env
+.env.local
+*.log
+*.sqlite
+*.sqlite-*
+coverage/
+
+.local/
+release/
