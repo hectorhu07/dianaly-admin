@@ -312,6 +312,14 @@
           "notnull": 0,
           "dflt_value": null,
           "pk": 0
+        },
+        {
+          "cid": 20,
+          "name": "folio",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
         }
       ],
       "fks": [
@@ -1177,6 +1185,14 @@
           "cid": 10,
           "name": "cancelled_by",
           "type": "INTEGER",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "folio",
+          "type": "TEXT",
           "notnull": 0,
           "dflt_value": null,
           "pk": 0

@@ -1,7 +1,10 @@
 const mysql=require('mysql2/promise');
 const fs=require('node:fs');
+const path=require('node:path');
 const {AsyncLocalStorage}=require('node:async_hooks');
 const context=new AsyncLocalStorage();
+const identitySchema=fs.existsSync(path.join(__dirname,'legacy-schema.json'))?require('./legacy-schema.json'):require('../../../../database/legacy-schema.json');
+const identityTables=new Set(identitySchema.tables.filter(table=>table.columns.filter(column=>column.pk).map(column=>column.name).join(',')==='id').map(table=>table.name));
 function options(){return {host:process.env.DB_HOST||'127.0.0.1',port:Number(process.env.DB_PORT||3306),user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME,charset:'utf8mb4',decimalNumbers:true,dateStrings:true,connectionLimit:10,timezone:'-06:00',multipleStatements:false,...(process.env.DB_SERVER_PUBLIC_KEY?{serverPublicKey:fs.readFileSync(process.env.DB_SERVER_PUBLIC_KEY)}:{}),...(process.env.DB_SSL==='true'?{ssl:{rejectUnauthorized:true}}:{})};}
 const pool=mysql.createPool(options());
 // Converts the small set of legacy SQL expressions while keeping parameter binding.
@@ -24,7 +27,7 @@ function translate(sql){return functions(sql)
  .replace(/\blast_insert_rowid\s*\(\s*\)/gi,'LAST_INSERT_ID()');}
 async function configure(connection){await connection.query('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');await connection.query("SET SESSION time_zone='-06:00'");await connection.query("SET SESSION sql_mode='STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,PIPES_AS_CONCAT'");await connection.query('SET SESSION group_concat_max_len=1048576');}
 async function rows(sql,params=[]){const store=context.getStore();if(!store)throw new Error('Consulta fuera de una transacción.');if(/^SELECT last_insert_rowid\(\) id$/i.test(sql.trim()))return [{id:store.lastInsertId}];try{const [result]=await store.connection.query(translate(sql),params);return result;}catch(error){error.queryContext=sql.slice(0,300);throw error;}}
-async function run(sql,params=[]){if(/^(BEGIN|COMMIT|ROLLBACK)\s*;?$/i.test(sql.trim()))return;const store=context.getStore();const [result]=await store.connection.query(translate(sql),params);if(result.insertId)store.lastInsertId=Number(result.insertId);return result;}
+async function run(sql,params=[]){if(/^(BEGIN|COMMIT|ROLLBACK)\s*;?$/i.test(sql.trim()))return;const store=context.getStore();let reservedId=null;const insert=store.origin==='web'&&sql.match(/^INSERT(?: OR IGNORE| IGNORE)? INTO ([a-z_]+)\s*\(([^)]*)\)\s*VALUES\s*\(/i);if(insert&&identityTables.has(insert[1])&&!insert[2].split(',').some(column=>column.trim().replaceAll('`','').toLowerCase()==='id')){const [existing]=await store.connection.query('SELECT MIN(`id`) minimum FROM `'+insert[1]+'`');reservedId=Math.min(0,Number(existing[0]?.minimum)||0)-1;sql=sql.replace(insert[0],insert[0].replace('('+insert[2]+')','(id,'+insert[2]+')').replace(/VALUES\s*\($/i,'VALUES(?,'));params=[reservedId,...params];}const [result]=await store.connection.query(translate(sql),params);if(reservedId!==null)store.lastInsertId=reservedId;else if(result.insertId)store.lastInsertId=Number(result.insertId);return result;}
 // Sequential iteration also preserves the previous domain's mutation ordering.
 async function asyncMap(list,fn){const out=[];for(let i=0;i<list.length;i++)out.push(await fn(list[i],i,list));return out;}
 async function asyncFilter(list,fn){const out=[];for(let i=0;i<list.length;i++)if(await fn(list[i],i,list))out.push(list[i]);return out;}

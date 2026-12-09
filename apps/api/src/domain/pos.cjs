@@ -1,4 +1,15 @@
 const {issueFolio,nextPreview}=require('../database/folios.cjs');
+async function nextBusinessId(table){
+  if(!['sales','layaways'].includes(table))throw new Error('Tabla inválida.');
+  if(context.getStore()?.origin==='web'){
+    const minimum=Number((await rows('SELECT MIN(id) minimum FROM `'+table+'`'))[0]?.minimum)||0;
+    return Math.min(0,minimum)-1;
+  }
+  const id=Number((await rows('SELECT next_value value FROM folio_sequence WHERE id=1'))[0]?.value);
+  await run('UPDATE folio_sequence SET next_value=next_value+1 WHERE id=1');
+  return id;
+}
+
 // Port of the Dianaly POS business rules. MySQL + request-scoped authentication.
 const {
   rows,
@@ -834,8 +845,7 @@ function initHandlers() {
         methods = [...new Set(paymentRows.map(p => p.method))],
         paymentLabel = hasCredit && paid === 0 ? 'Crédito' : methods.length === 1 ? methods[0] : 'Pago dividido';
       const saleFolio=await issueFolio(typeof branch==='object'?branch.id:branch);
-      const saleId = Number((await rows('SELECT next_value value FROM folio_sequence WHERE id=1'))[0]?.value);
-      await run('UPDATE folio_sequence SET next_value=next_value+1 WHERE id=1');
+      const saleId = await nextBusinessId('sales');
       await run('INSERT INTO sales(id,total,payment,discount,status,cash_received,change_amount,sold_by,branch_id,customer_id,customer_name,comment,credit_concept) VALUES(?,?,?,?,\'completed\',?,?,?,?,?,?,?,?)', [saleId, chargeTotal, paymentLabel, discountAmount, received, change, user.id, branch.id, customer?.id || null, customer?.name || null, cleanComment || null, creditMode ? cleanCreditConcept || null : null]);
       await run('UPDATE sales SET folio=? WHERE id=?',[saleFolio,saleId]);
       for (const p of receivedRows) if (p.amount > 0) await run('INSERT INTO sale_payments(sale_id,method,amount,folio) VALUES(?,?,?,?)', [saleId, p.method, p.amount, saleFolio]);
@@ -937,8 +947,7 @@ function initHandlers() {
     await run('BEGIN');
     try {
       const saleFolio=await issueFolio(typeof branch==='object'?branch.id:branch);
-      const saleId = Number((await rows('SELECT next_value value FROM folio_sequence WHERE id=1'))[0]?.value);
-      await run('UPDATE folio_sequence SET next_value=next_value+1 WHERE id=1');
+      const saleId = await nextBusinessId('sales');
       const label = charge > 0 ? paymentAmount > 0 ? `Talón de pagos + ${cleanPaymentMethod}` : 'Talón de pagos' : paymentAmount > 0 ? cleanPaymentMethod : kind === 'credit' ? 'Abono a crédito' : 'Abono a apartado',
         note = paymentAmount > 0 ? `Abono por ${cleanPaymentMethod}: ${paymentLabel}` : null;
       await run('INSERT INTO sales(id,total,payment,status,cash_received,change_amount,sold_by,branch_id,customer_id,customer_name,comment,credit_account_id,layaway_id) VALUES(?,?,?,\'completed\',?,?,?,?,?,?,?,?,?)', [saleId, charge, label, paymentAmount > 0 ? received : null, change, user.id, branch, record.customer_id, record.customer_name, [note, String(comment || '').trim()].filter(Boolean).join('\n') || null, kind === 'credit' ? id : null, kind === 'layaway' ? id : null]);
@@ -1531,8 +1540,7 @@ function initHandlers() {
     await run('BEGIN');
     try {
       const layawayFolio=await issueFolio(branch);
-      const id = Number((await rows('SELECT next_value value FROM folio_sequence WHERE id=1'))[0]?.value);
-      await run('UPDATE folio_sequence SET next_value=next_value+1 WHERE id=1');
+      const id = await nextBusinessId('layaways');
       await run('INSERT INTO layaways(id,customer_id,branch_id,total,balance,status,due_date) VALUES(?,?,?,?,?,?,?)', [id, customer.id, branch, total, Math.round((total - paid) * 100) / 100, paid === total ? 'paid' : 'open', /^\d{4}-\d{2}-\d{2}$/.test(String(dueDate || '')) ? dueDate : null]);
       await run('UPDATE layaways SET folio=? WHERE id=?',[layawayFolio,id]);
       for (const i of clean) {
