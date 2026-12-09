@@ -6,7 +6,7 @@
   },
   "scripts": {
     "dev": "node --env-file=../../.env --watch dist/main.js",
-    "build": "tsc && mkdir -p dist/domain dist/database && cp src/domain/*.cjs dist/domain/ && cp src/database/*.cjs dist/database/",
+    "build": "tsc && mkdir -p dist/domain dist/database && cp src/domain/*.cjs dist/domain/ && cp src/database/*.cjs dist/database/ && cp package.json dist/package.json && npm install --prefix dist --omit=dev --package-lock=false --no-audit --no-fund",
     "start": "node dist/main.js"
   },
   "dependencies": {
