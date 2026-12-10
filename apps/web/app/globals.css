@@ -374,3 +374,30 @@
 .sortable-table-header{cursor:pointer;user-select:none;white-space:nowrap}.sortable-table-header:hover{background:#faf0f2}.sortable-table-header:focus-visible{outline:2px solid #b86d85;outline-offset:-2px}.sort-indicator{display:inline-block;margin-left:6px;color:#8b6974;font-size:13px}
 
 .inventory-scope-note{max-width:220px;color:#806f70;font-size:11px;line-height:1.25}
+
+/* Selector de fechas: campo y calendario compartidos por POS y admin. */
+.date-field{display:flex;flex-direction:column;gap:5px;min-width:155px}
+.date-field-label{color:#928784;font-size:10px;font-weight:600}
+.date-field-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:39px;padding:0 11px;border:1px solid #eae3df;border-radius:9px;background:#fff;color:#493d3d;text-align:left;font-size:11px;white-space:nowrap;transition:border-color .15s,box-shadow .15s}
+.date-field-trigger svg{flex:none;color:#aa7884}
+.date-field-trigger:hover{border-color:#d8a2ae}
+.date-field-trigger:focus-visible,.date-field-trigger.is-open{outline:none;border-color:#bd7889;box-shadow:0 0 0 3px #fae9ed}
+.date-field-placeholder{color:#a89b99}
+.date-calendar{position:fixed;z-index:10000;padding:12px;border:1px solid #ebdedc;border-radius:15px;background:#fff;box-shadow:0 20px 48px #342a2c26;color:#493d3d;font:12px 'DM Sans',sans-serif}
+.date-calendar-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;text-transform:capitalize}
+.date-calendar-header strong{font-size:13px;font-weight:700}
+.date-calendar-header button,.date-calendar-grid button{display:grid;place-items:center;border:0;background:transparent}
+.date-calendar-header button{width:30px;height:30px;border-radius:8px;color:#806f6d}
+.date-calendar-header button:hover,.date-calendar-grid button:hover{background:#fae9ed;color:#905866}
+.date-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.date-calendar-weekday{padding:5px 0;color:#a99b98;font-size:10px;font-weight:700}
+.date-calendar-grid button{width:34px;height:34px;margin:auto;border-radius:9px;font-size:12px}
+.date-calendar-grid button.is-today{box-shadow:inset 0 0 0 1px #d8a2ae}
+.date-calendar-grid button.is-selected,.date-calendar-grid button.is-selected:hover{background:#bd7889;color:#fff;box-shadow:none}
+.date-calendar-grid button:focus-visible,.date-calendar-header button:focus-visible,.date-calendar-footer button:focus-visible{outline:2px solid #bd7889;outline-offset:2px}
+.date-calendar-footer{display:flex;justify-content:space-between;margin-top:9px;padding-top:9px;border-top:1px solid #f0e9e6}
+.date-calendar-footer button{border:0;border-radius:7px;background:transparent;padding:5px 9px;color:#a46273;font-size:11px;font-weight:700}
+.date-calendar-footer button:hover{background:#fae9ed}
+.product-modal .date-field{margin-bottom:13px}
+.cut-filters .date-field{min-width:155px}
+.sales-filters .date-field{min-width:155px}
