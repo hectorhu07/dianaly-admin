@@ -619,9 +619,13 @@ function initHandlers() {
     }
   });
   ipcMain.handle('products:list', async (_e, branchId) => {
-    requireUser();
-    const branch = await scopedBranchId(requireUser(), branchId);
-    return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE(bs.stock,0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent FROM products p LEFT JOIN branch_stock bs ON bs.product_id=p.id AND bs.branch_id=? ORDER BY p.name,p.tone', [branch]);
+    const user = requireUser();
+    if (branchId === 'all') {
+      requireAdmin();
+      return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE((SELECT SUM(bs.stock) FROM branch_stock bs WHERE bs.product_id=p.id),0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,1 in_branch FROM products p ORDER BY p.name,p.tone');
+    }
+    const branch = await scopedBranchId(user, branchId);
+    return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE(bs.stock,0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,CASE WHEN COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=? AND m.product_id=p.id) THEN 1 ELSE 0 END in_branch FROM products p LEFT JOIN branch_stock bs ON bs.product_id=p.id AND bs.branch_id=? ORDER BY p.name,p.tone', [branch, branch]);
   });
   ipcMain.handle('products:import', async (_e, payload) => {
     const user = requireAdmin(),
