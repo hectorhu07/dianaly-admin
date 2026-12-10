@@ -1233,6 +1233,21 @@ function initHandlers() {
       refundParams.push(to);
     }
     const returnRows = await rows('SELECT COALESCE(p.source_code,p.sku,si.product_sku,\'\') code,COALESCE(ri.product_name,p.name,\'Producto\') product,ri.quantity,ri.unit_amount price,ri.quantity*ri.unit_amount total,r.reason,date(r.created_at) date FROM sales_return_items ri JOIN sales_returns r ON r.id=ri.return_id JOIN sale_items si ON si.id=ri.sale_item_id LEFT JOIN products p ON p.id=ri.product_id WHERE ' + refundConditions.join(' AND ') + ' ORDER BY r.created_at DESC,r.id DESC', refundParams);
+    const cancelledConditions = ["s.status='cancelled'", 's.branch_id=?'],
+      cancelledParams = [branch];
+    if (from) {
+      cancelledConditions.push('date(s.cancelled_at)>=date(?)');
+      cancelledParams.push(from);
+    }
+    if (to) {
+      cancelledConditions.push('date(s.cancelled_at)<=date(?)');
+      cancelledParams.push(to);
+    }
+    const cancelledRows = await rows("SELECT COALESCE(s.folio,printf('BR-%04d',s.id)) code,'Venta cancelada' product,0 quantity,NULL price,s.total total,COALESCE(s.cancel_reason,'') reason,date(s.cancelled_at) date FROM sales s WHERE " + cancelledConditions.join(' AND ') + ' ORDER BY s.cancelled_at DESC,s.id DESC', cancelledParams);
+    const returnAndCancelledRows = [
+      ...returnRows.map(row => ({ ...row, movement: 'Devolución' })),
+      ...cancelledRows.map(row => ({ ...row, movement: 'Cancelación' }))
+    ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const range = ledgerRange(branch, from, to);
     const payments = await rows(`SELECT COALESCE(c.name,'Venta de mostrador') customer,cl.method,date(cl.created_at) date,cl.amount
       FROM cash_ledger cl LEFT JOIN customers c ON c.id=cl.customer_id WHERE ${range.where}`, range.params);
@@ -1281,6 +1296,7 @@ function initHandlers() {
       studentBalances,
       payments: paymentByDate,
       returns: returnRows,
+      returnAndCancelled: returnAndCancelledRows,
       daily: dailyRows,
       warehouse,
       totals: {
