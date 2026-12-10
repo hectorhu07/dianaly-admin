@@ -425,3 +425,7 @@
 .stat-card-action:hover{border-color:#d8a2ae;box-shadow:0 6px 20px #342a2c0c}
 .stat-card-action:focus-visible{outline:2px solid #bd7889;outline-offset:2px}
 .income-picker{position:absolute;z-index:25;top:calc(100% + 8px);left:0;width:min(280px,90vw);padding:12px;border:1px solid #ebdedc;border-radius:12px;background:#fff;box-shadow:0 12px 32px #342a2c1f}
+
+.tone-input-row{display:flex;gap:8px;align-items:center}
+.tone-input-row input[name="tone"]{min-width:0;flex:1}
+.product-modal .tone-input-row input[type="color"]{width:42px;min-width:42px;padding:3px;cursor:pointer}

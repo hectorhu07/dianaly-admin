@@ -738,7 +738,7 @@ function initHandlers() {
       old = (await rows('SELECT stock FROM branch_stock WHERE branch_id=? AND product_id=?', [branch, id]))[0];
     const before = old?.stock || 0,
       stock = Math.trunc(Number(p.stock) || 0);
-    await run('UPDATE products SET name=?,category=?,sku=?,price=?,low_stock=?,brand=?,tone=?,tone_code=?,barcode=?,source_code=?,unit_measure=?,discount_percent=? WHERE id=?', [p.name, p.category, p.sku || null, Number(p.price), Number(p.low_stock || 5), p.brand || null, p.tone || null, p.tone_code || null, p.barcode || null, p.source_code || null, String(p.unit_measure || 'pzas.').trim(), Math.min(100, Math.max(0, Number(p.discount_percent) || 0)), id]);
+    await run('UPDATE products SET name=?,category=?,sku=?,price=?,low_stock=?,color=COALESCE(?,color),brand=?,tone=?,tone_code=?,barcode=?,source_code=?,unit_measure=?,discount_percent=? WHERE id=?', [p.name, p.category, p.sku || null, Number(p.price), Number(p.low_stock || 5), p.color || null, p.brand || null, p.tone || null, p.tone_code || null, p.barcode || null, p.source_code || null, String(p.unit_measure || 'pzas.').trim(), Math.min(100, Math.max(0, Number(p.discount_percent) || 0)), id]);
     await run('INSERT INTO branch_stock(branch_id,product_id,stock) VALUES(?,?,?) ON CONFLICT(branch_id,product_id) DO UPDATE SET stock=excluded.stock', [branch, id, stock]);
     await updateProductStockTotal(id);
     if (before !== stock) await recordMovement({
