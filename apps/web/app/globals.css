@@ -401,3 +401,13 @@
 .product-modal .date-field{margin-bottom:13px}
 .cut-filters .date-field{min-width:155px}
 .sales-filters .date-field{min-width:155px}
+
+/* Selectores con el contorno e icono de los campos de Kriva. */
+.app-shell select,.auth-screen select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23905f6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:16px 16px;padding-right:34px!important;border:1px solid #eae3df;border-radius:9px;background-color:#fff;color:#493d3d;transition:border-color .15s,box-shadow .15s}
+.app-shell select:hover,.auth-screen select:hover{border-color:#d8a2ae}
+.app-shell select:focus-visible,.auth-screen select:focus-visible{outline:none;border-color:#bd7889;box-shadow:0 0 0 3px #fae9ed}
+.app-shell select:disabled,.auth-screen select:disabled{opacity:.55;cursor:not-allowed;background-color:#f8f6f3}
+.header-branch{min-width:160px;max-width:190px}
+.header-branch select{width:100%;min-width:0;height:34px;font-size:11px;white-space:nowrap;text-overflow:ellipsis}
+.header-branch-readonly{display:grid;gap:5px;color:#8b7e7c;font-size:9px;font-weight:700}
+.header-branch-readonly strong{display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #eae3df;border-radius:9px;padding:9px 11px;background:#fff;color:#493d3d;font-size:11px}
