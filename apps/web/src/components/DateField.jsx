@@ -17,12 +17,12 @@ function isoDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function DateField({label, value, onChange}) {
+export default function DateField({label, value, onChange, autoOpen = false, onClose}) {
   const id = useId();
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
   const selected = parseDate(value);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [month, setMonth] = useState(() => {
     const date = parseDate(value) || new Date();
     return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -39,21 +39,26 @@ export default function DateField({label, value, onChange}) {
       left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), width});
   }
 
+  function closeCalendar() {
+    setOpen(false);
+    onClose?.();
+  }
+
   function showCalendar() {
     if (!open) {
       const date = selected || new Date();
       setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     }
-    setOpen(!open);
+    if (open) closeCalendar(); else setOpen(true);
   }
 
   useLayoutEffect(() => {if (open) updatePosition();}, [open, month]);
   useEffect(() => {
     if (!open) return;
     const outside = event => {
-      if (!triggerRef.current?.contains(event.target) && !popoverRef.current?.contains(event.target)) setOpen(false);
+      if (!triggerRef.current?.contains(event.target) && !popoverRef.current?.contains(event.target)) closeCalendar();
     };
-    const escape = event => {if (event.key === 'Escape') {setOpen(false); triggerRef.current?.focus();}};
+    const escape = event => {if (event.key === 'Escape') {closeCalendar(); triggerRef.current?.focus();}};
     const reposition = () => updatePosition();
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
@@ -70,7 +75,7 @@ export default function DateField({label, value, onChange}) {
   const firstDay = (month.getDay() + 6) % 7;
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const today = isoDate(new Date());
-  const choose = date => {onChange(isoDate(date)); setOpen(false); triggerRef.current?.focus();};
+  const choose = date => {onChange(isoDate(date)); closeCalendar(); triggerRef.current?.focus();};
   const moveMonth = amount => setMonth(new Date(month.getFullYear(), month.getMonth() + amount, 1));
 
   return <div className="date-field">
@@ -95,7 +100,7 @@ export default function DateField({label, value, onChange}) {
         })}
       </div>
       <div className="date-calendar-footer">
-        <button type="button" onClick={() => {onChange(''); setOpen(false); triggerRef.current?.focus();}}>Borrar</button>
+        <button type="button" onClick={() => {onChange(''); closeCalendar(); triggerRef.current?.focus();}}>Borrar</button>
         <button type="button" onClick={() => choose(new Date())}>Hoy</button>
       </div>
     </div>, document.body)}
