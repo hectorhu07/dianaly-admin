@@ -1,3 +1,4 @@
+import SortableTable from '../components/SortableTable.jsx';
 import React, {useEffect, useMemo, useState} from 'react';
 import {X} from 'lucide-react';
 import {CSV_ENCODINGS, parseInventoryCsv} from './inventory-csv.mjs';
@@ -57,12 +58,12 @@ export default function InventoryImportModal({file, close, save}) {
         {preview?.items && <>
           <p>{preview.items.length} productos · {CSV_ENCODINGS.find(([value]) => value === preview.encoding)?.[1]}</p>
           <p>Revisa la ñ, los acentos y los códigos antes de importar. Si el texto se ve diferente al original, cambia la codificación.</p>
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><SortableTable>
             <thead><tr><th>PRODUCTO</th><th>MARCA</th><th>SKU</th><th>CÓDIGO DE BARRAS</th><th>PRECIO</th></tr></thead>
             <tbody>{preview.items.slice(0, 10).map((row, index) => <tr key={index}>
               <td>{row.name}</td><td>{row.brand}</td><td>{row.sku}</td><td>{row.barcode}</td><td>{row.price}</td>
             </tr>)}</tbody>
-          </table></div>
+          </SortableTable></div>
           {preview.items.length > 10 && <small>Vista previa de los primeros 10 productos.</small>}
         </>}
         {!bytes && !error && <p>Leyendo archivo…</p>}

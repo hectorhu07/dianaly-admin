@@ -1,3 +1,4 @@
+import SortableTable from '../components/SortableTable.jsx';
 import React, {useEffect, useState} from 'react';
 import {X} from 'lucide-react';
 
@@ -37,7 +38,7 @@ export default function CashMethodMovementsModal({method,branchId,from,to,close}
         <small>Los inactivos incluyen devoluciones y cancelaciones.</small>
       </div>
       <div className="table-wrap cash-movement-table" aria-busy={loading}>
-        <table>
+        <SortableTable>
           <thead><tr><th>FOLIO</th><th>FECHA</th><th>CLIENTE</th><th>MOVIMIENTO</th><th>CONCEPTO / MOTIVO</th><th>COBRADO</th><th>DEVUELTO</th><th>NETO</th><th>ESTADO</th></tr></thead>
           <tbody>
             {data?.movements.map(row=><tr key={row.entry_id}>
@@ -53,7 +54,7 @@ export default function CashMethodMovementsModal({method,branchId,from,to,close}
               {loading?'Cargando movimientos…':result.error||'No hay movimientos con estos filtros.'}
             </td></tr>}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
       <div className="modal-actions cash-movement-footer">
         {data&&<span>{data.movements.length} operaciones · Neto mostrado <b>{money(data.total)}</b></span>}
