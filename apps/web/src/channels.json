@@ -22,6 +22,7 @@
   "updateUser": "users:update",
   "listProducts": "products:list",
   "clearProducts": "products:clear",
+  "resetDatabase": "database:reset",
   "addProduct": "products:add",
   "importProducts": "products:import",
   "updateProduct": "products:update",

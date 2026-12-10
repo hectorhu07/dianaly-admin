@@ -618,6 +618,31 @@ function initHandlers() {
       throw error;
     }
   });
+  ipcMain.handle('database:reset', async (_event, data) => {
+    requireAdmin();
+    if (data?.confirmation !== 'BORRAR TODO') throw new Error('Escribe BORRAR TODO para confirmar.');
+    // The caller owns the transaction. Keep users and schema migrations, and
+    // re-create the branch required by users.branch_id before committing.
+    await run('SET FOREIGN_KEY_CHECKS=0');
+    try {
+      for (const table of require('../database/replication.cjs').tables) {
+        if (table.name !== 'users' && table.name !== 'branches') await run('DELETE FROM `'+table.name+'`');
+      }
+      for (const table of ['folio_issues','folio_terminals','folio_series','web_sessions','web_operations']) await run('DELETE FROM `'+table+'`');
+      await run('DELETE FROM branches');
+      await run("INSERT INTO branches(id,name,address,phone,active,is_default) VALUES(1,'Sucursal principal','','',1,1)");
+      await run('UPDATE users SET branch_id=1');
+      await run('UPDATE folio_sequence SET next_value=1 WHERE id=1');
+      await run("INSERT INTO folio_series(series_key,branch_id,next_value) VALUES('BR',1,1)");
+      await run("INSERT INTO folio_series(series_key,branch_id,next_value) VALUES('WEB',NULL,1)");
+      const serverId=crypto.randomUUID();
+      await run('UPDATE web_sync_state SET reset_epoch=reset_epoch+1,server_id=? WHERE id=1',[serverId]);
+      const epoch=(await rows('SELECT reset_epoch FROM web_sync_state WHERE id=1'))[0].reset_epoch;
+      return {resetEpoch:Number(epoch),serverId};
+    } finally {
+      await run('SET FOREIGN_KEY_CHECKS=1');
+    }
+  });
   ipcMain.handle('products:list', async (_e, branchId) => {
     const user = requireUser();
     if (branchId === 'all') {
