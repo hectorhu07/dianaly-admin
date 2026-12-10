@@ -22,7 +22,7 @@ export class PosService {
    let user=null;
    const tokenHash=token?createHash('sha256').update(token).digest('hex'):null;
    if(tokenHash){const [found]=await connection.query('SELECT u.* FROM web_sessions ws JOIN users u ON u.id=ws.user_id WHERE ws.token_hash=? AND ws.expires_at>CURRENT_TIMESTAMP AND u.active=1',[tokenHash]);if(found[0])user=publicUser(found[0]);}
-   if(trustedDevice){if(!['sync:snapshot','sync:apply','database:reset'].includes(operation))throw new ForbiddenException('Operación no permitida para este equipo.');const [admins]=await connection.query("SELECT * FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1");if(!admins[0])throw new ForbiddenException('No hay una cuenta administradora activa.');user=publicUser(admins[0]);}
+   if(trustedDevice){if(!['sync:snapshot','sync:apply'].includes(operation))throw new ForbiddenException('Operación no permitida para este equipo.');const [admins]=await connection.query("SELECT * FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1");if(!admins[0])throw new ForbiddenException('No hay una cuenta administradora activa.');user=publicUser(admins[0]);}
    if(!user&&!['auth:login','auth:session','auth:logout'].includes(operation))throw new UnauthorizedException('Inicia sesión para continuar.');
    if(['sync:snapshot','sync:apply'].includes(operation)&&(!terminal||user?.role!=='admin'))throw new ForbiddenException('La sincronización requiere la cuenta administradora del equipo.');
    await connection.beginTransaction();begun=true;

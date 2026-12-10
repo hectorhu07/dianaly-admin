@@ -19,7 +19,7 @@ class PosController {
   const token=req.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   const serverId=req.get('x-dianaly-server');
   if(!serverId)throw new ForbiddenException('Falta identificar el servidor vinculado.');
-  const signed=['sync:snapshot','sync:apply','database:reset'].includes(operation)&&verifySyncRequest({operation,data:body?.data,serverId,deviceId:req.get('x-dianaly-device'),timestamp:req.get('x-dianaly-timestamp'),signature:req.get('x-dianaly-signature'),requestKey:req.get('idempotency-key')});
+  const signed=['sync:snapshot','sync:apply'].includes(operation)&&verifySyncRequest({operation,data:body?.data,serverId,deviceId:req.get('x-dianaly-device'),timestamp:req.get('x-dianaly-timestamp'),signature:req.get('x-dianaly-signature'),requestKey:req.get('idempotency-key')});
   const response=await this.service.invoke(operation,body?.data,token,req.get('idempotency-key'),serverId,{deviceId:req.get('x-dianaly-device')||''},signed);
   res.setHeader('Cache-Control','no-store');
   return {data:response.result,...(response.sessionToken?{sessionToken:response.sessionToken}:{})};
