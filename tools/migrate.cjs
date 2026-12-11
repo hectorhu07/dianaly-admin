@@ -22,6 +22,7 @@ async function migrate(){
    await db.query("INSERT INTO web_migrations(name) VALUES('001-initial-mysql')");
   }
   await migrateSync(db);
+  await require('../apps/api/src/database/recovery.cjs').migrateRecovery(db);
   await migrateFolios(db);
   const [collation]=await db.query("SELECT name FROM web_migrations WHERE name='005-canonical-folio-views'");
   if(!collation.length){for(const statement of sql.filter(s=>/^CREATE OR REPLACE VIEW/i.test(s)))await db.query(statement);await db.query("INSERT INTO web_migrations(name) VALUES('005-canonical-folio-views')");}

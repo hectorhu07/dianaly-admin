@@ -55,5 +55,6 @@
   "setCreditStatus": "credits:status:set",
   "addCreditPayment": "credits:payment:add",
   "addCreditProducts": "credits:products:add",
-  "getDashboard": "dashboard:get"
+  "getDashboard": "dashboard:get",
+  "confirmRecoveredAccount": "recovery:confirm-account"
 }

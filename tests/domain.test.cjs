@@ -20,3 +20,30 @@ test('devolución parcial y total marca estados y ajusta el desglose de métodos
 test('sucursales, entradas y traspasos mantienen existencias por ubicación',async t=>{const {call,query,productId}=await fixture(t);await call('branches:create',{name:'Sucursal prueba '+crypto.randomUUID().slice(0,8)});const [branch]=await query('SELECT id FROM branches ORDER BY id DESC LIMIT 1');await call('stock:receive',{productId,branchId:1,quantity:10,note:'Entrada prueba'});await call('stock:transfer',{productId,fromBranchId:1,toBranchId:branch.id,quantity:5});assert.equal((await call('products:list',1)).find(p=>p.id===productId).stock,55);assert.equal((await call('products:list',branch.id)).find(p=>p.id===productId).stock,5);assert.ok((await call('movements:list',1)).length>=3);});
 test('eliminación administrativa revierte el abono y conserva el saldo de crédito',async t=>{const {call,query,customerId,productId}=await fixture(t);const sale=await call('sales:create',{customerId,creditEnabled:true,items:[{id:productId,quantity:1}],payments:[{method:'Transferencia',amount:20}],branchId:1});const [account]=await query('SELECT id FROM credit_accounts WHERE sale_id=?',[sale.id]);await call('credits:payment:add',{accountId:account.id,amount:30,method:'Tarjeta'});const payments=await query('SELECT id FROM credit_payments WHERE account_id=? ORDER BY id DESC',[account.id]);await call('admin:payment:delete',{kind:'credit',id:payments[0].id});assert.equal((await call('credits:detail',account.id)).balance,80);await call('admin:credit:delete',account.id);assert.equal((await call('sales:cut',{branchId:1})).total,0);assert.equal((await call('products:list',1)).find(p=>p.id===productId).stock,50);});
 test('importación preserva nombres Unicode y códigos con ceros iniciales',async t=>{const {call}=await fixture(t);await call('products:import',{branchId:1,rows:[{name:'Peña Ñandú edición',sku:'000000123',barcode:'00123456789',price:29.9,brand:'Muñeca',unit_measure:'PZA'}]});const p=(await call('products:list',1)).find(p=>p.sku==='000000123');assert.equal(p.name,'Peña Ñandú edición');assert.equal(p.barcode,'00123456789');assert.equal(p.price,29.9);});
+
+test('cuentas recuperadas: lista, validación administrativa y abonos sin ingresos ficticios',async t=>{
+ const {call,query,store,customerId,productId}=await fixture(t);
+ const l=await call('layaways:create',{customerId,branchId:1,items:[{id:productId,quantity:2,price:100}]});
+ const sale=await call('sales:create',{customerId,creditEnabled:true,items:[{id:productId,quantity:2}],payments:[{method:'Talón de pagos',amount:0}],branchId:1});
+ const [credit]=await query('SELECT id FROM credit_accounts WHERE sale_id=?',[sale.id]);
+ await query("UPDATE layaways SET status='recovery_pending' WHERE id=?",[l.id]);await query("UPDATE credit_accounts SET status='recovery_pending' WHERE id=?",[credit.id]);
+ assert.ok((await call('credits:list',{})).some(row=>row.id===credit.id&&row.status==='recovery_pending'));
+ assert.ok((await call('layaways:list',{})).some(row=>row.id===l.id&&row.status==='recovery_pending'));
+ await assert.rejects(call('layaways:payment:add',{id:l.id,amount:10,method:'Tarjeta'}),/Confirma el saldo/);
+ await assert.rejects(call('credits:products:add',{accountId:credit.id,items:[{id:productId,quantity:1}]}),/Confirma el saldo/);
+ const request={kind:'layaway',id:l.id,total:200,balance:150,note:'Saldo acordado con la clienta',confirmed:true};
+ store.user.role='vendedor';await assert.rejects(call('recovery:confirm-account',request),/administrador/);store.user.role='admin';
+ await assert.rejects(call('recovery:confirm-account',{...request,balance:201}),/saldo/);
+ await assert.rejects(call('recovery:confirm-account',{...request,confirmed:false}),/Confirma/);
+ const cash=(await call('sales:cut',{branchId:1})).total;
+ const [stock]=await query('SELECT stock FROM products WHERE id=?',[productId]);
+ await call('recovery:confirm-account',request);
+ assert.equal((await call('sales:cut',{branchId:1})).total,cash);
+ assert.equal((await query('SELECT stock FROM products WHERE id=?',[productId]))[0].stock,stock.stock);
+ await assert.rejects(call('recovery:confirm-account',request),/ya fue revisada/);
+ await call('layaways:payment:add',{id:l.id,amount:50,method:'Tarjeta'});assert.equal((await call('layaways:detail',l.id)).balance,100);
+ await call('recovery:confirm-account',{...request,kind:'credit',id:credit.id,balance:180});
+ await call('credits:payment:add',{accountId:credit.id,amount:30,method:'Transferencia'});assert.equal((await call('credits:detail',credit.id)).balance,150);
+ assert.equal((await call('sales:cut',{branchId:1})).total,cash+80);
+ const audit=await query('SELECT * FROM recovery_confirmations WHERE account_table=? AND account_id=?',['layaways',l.id]);assert.equal(audit.length,1);assert.equal(audit[0].confirmed_balance,150);assert.equal(JSON.parse(audit[0].previous_json).status,'recovery_pending');
+});

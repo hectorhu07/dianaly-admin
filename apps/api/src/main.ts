@@ -39,6 +39,7 @@ class AppModule{}
 async function bootstrap(){
  if(!process.env.DB_NAME||!process.env.PUBLIC_ORIGIN)throw new Error('Configura DB_NAME y PUBLIC_ORIGIN.');
  await migrateSync(pool);
+ await require('./database/recovery.cjs').migrateRecovery(pool);
  const app=await NestFactory.create(AppModule,{bodyParser:false});
  const express=require('express');
  app.use(helmet());app.use(cookieParser());app.use(express.json({limit:'8mb'}));

@@ -529,6 +529,7 @@ async function listSales(filters = {}, user = requireUser()) {
   return history;
 }
 function initHandlers() {
+  ipcMain.handle('recovery:confirm-account',(_event,data)=>require('../database/recovery.cjs').confirmAccount(rows,run,requireAdmin(),data));
   ipcMain.handle('auth:login', async (_e, {
     username,
     password
@@ -1370,7 +1371,7 @@ function initHandlers() {
     branchId
   } = {}) => {
     const user = requireUser(),
-      clauses = [`ca.status IN ('open','paid')`],
+      clauses = [`ca.status IN ('open','paid','recovery_pending')`],
       params = [];
     if (user.role !== 'admin') {
       clauses.push('ca.branch_id=?');
@@ -1869,7 +1870,7 @@ function initHandlers() {
 }
 const handlers = new Map();
 const ipcMain = {
-  handle: (name, handler) => handlers.set(name, handler)
+  handle: (name, handler) => handlers.set(name, async (event,data)=>{await require('../database/recovery.cjs').guardPendingAccount(rows,name,data);return handler(event,data);})
 };
 function save() {}
 function requestContext() {
