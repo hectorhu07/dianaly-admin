@@ -570,6 +570,23 @@ function initHandlers() {
     save();
     return true;
   });
+  ipcMain.handle('branches:delete', async (_e, id) => {
+    requireAdmin();
+    const branchId = Number(id);
+    const branch = (await rows('SELECT id,is_default FROM branches WHERE id=?', [branchId]))[0];
+    if (!branch) throw new Error('No se encontró la sucursal.');
+    if (branch.is_default || branchId === await defaultBranchId()) throw new Error('No se puede eliminar la sucursal principal.');
+    for (const table of ['sales','layaways','users','stock_movements','cash_ledger','credit_accounts','folio_terminals']) {
+      if ((await rows(`SELECT 1 FROM ${table} WHERE branch_id=? LIMIT 1`, [branchId])).length) {
+        throw new Error('No se puede eliminar esta sucursal porque tiene historial o usuarios asociados. Puedes desactivarla.');
+      }
+    }
+    await run('DELETE FROM folio_series WHERE branch_id=?', [branchId]);
+    await run('DELETE FROM branch_stock WHERE branch_id=?', [branchId]);
+    await run('DELETE FROM branches WHERE id=?', [branchId]);
+    save();
+    return true;
+  });
   ipcMain.handle('customers:list', async () => {
     requireUser();
     return await rows('SELECT * FROM customers WHERE active=1 ORDER BY name');
@@ -1740,7 +1757,7 @@ function initHandlers() {
         count: cut.transactions
       };
     const unitsSold = (await rows("SELECT COALESCE(SUM(si.quantity),0) units FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now','localtime') AND s.status='completed' AND s.branch_id=?", [branch]))[0].units;
-    const low = (await rows('SELECT COUNT(*) count FROM products p JOIN branch_stock bs ON bs.product_id=p.id WHERE bs.branch_id=? AND bs.stock<=p.low_stock', [branch]))[0].count;
+    const low = (await rows('SELECT COUNT(*) count FROM products p JOIN branch_stock bs ON bs.product_id=p.id WHERE bs.branch_id=? AND bs.stock<=p.low_stock AND (bs.stock<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=bs.branch_id AND m.product_id=p.id))', [branch]))[0].count;
     const recent = (await listSales({
       branchId: branch,
       from: day,
