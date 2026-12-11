@@ -35,7 +35,7 @@ export default function DateField({label, value, onChange, autoOpen = false, onC
     const width = Math.min(304, window.innerWidth - 24);
     const height = 358;
     const below = window.innerHeight - rect.bottom >= height + 12 || rect.top < height + 12;
-    setPosition({top: below ? Math.min(rect.bottom + 6, window.innerHeight - height - 8) : rect.top - height - 6,
+    setPosition({top: Math.max(8, below ? Math.min(rect.bottom + 6, window.innerHeight - height - 8) : rect.top - height - 6),
       left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), width});
   }
 

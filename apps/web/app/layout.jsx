@@ -1,4 +1,5 @@
 import './globals.css';
+export const viewport={width:'device-width',initialScale:1,viewportFit:'cover',themeColor:'#f8f6f3'};
 export const metadata={
  title:'DianaLy Admin',
  description:'Administración y punto de venta DianaLy',
