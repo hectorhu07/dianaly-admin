@@ -11,7 +11,6 @@
   "listBranches": "branches:list",
   "addBranch": "branches:create",
   "updateBranch": "branches:update",
-  "deleteBranch": "branches:delete",
   "listCustomers": "customers:list",
   "getCustomerHistory": "customers:history",
   "addCustomer": "customers:create",

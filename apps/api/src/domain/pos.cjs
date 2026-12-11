@@ -570,23 +570,6 @@ function initHandlers() {
     save();
     return true;
   });
-  ipcMain.handle('branches:delete', async (_e, id) => {
-    requireAdmin();
-    const branchId = Number(id);
-    const branch = (await rows('SELECT id,is_default FROM branches WHERE id=?', [branchId]))[0];
-    if (!branch) throw new Error('No se encontró la sucursal.');
-    if (branch.is_default || branchId === await defaultBranchId()) throw new Error('No se puede eliminar la sucursal principal.');
-    for (const table of ['sales','layaways','users','stock_movements','cash_ledger','credit_accounts','folio_terminals']) {
-      if ((await rows(`SELECT 1 FROM ${table} WHERE branch_id=? LIMIT 1`, [branchId])).length) {
-        throw new Error('No se puede eliminar esta sucursal porque tiene historial o usuarios asociados. Puedes desactivarla.');
-      }
-    }
-    await run('DELETE FROM folio_series WHERE branch_id=?', [branchId]);
-    await run('DELETE FROM branch_stock WHERE branch_id=?', [branchId]);
-    await run('DELETE FROM branches WHERE id=?', [branchId]);
-    save();
-    return true;
-  });
   ipcMain.handle('customers:list', async () => {
     requireUser();
     return await rows('SELECT * FROM customers WHERE active=1 ORDER BY name');
@@ -640,7 +623,9 @@ function initHandlers() {
     const user = requireUser();
     if (branchId === 'all') {
       requireAdmin();
-      return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE((SELECT SUM(bs.stock) FROM branch_stock bs WHERE bs.product_id=p.id),0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,1 in_branch FROM products p ORDER BY p.name,p.tone');
+      return await rows(`SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE((SELECT SUM(bs.stock) FROM branch_stock bs WHERE bs.product_id=p.id AND bs.branch_id IN (SELECT id FROM branches WHERE active=1)),0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,
+        COALESCE((SELECT GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') FROM branches b LEFT JOIN branch_stock bs ON bs.branch_id=b.id AND bs.product_id=p.id WHERE b.active=1 AND (COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=b.id AND m.product_id=p.id))),'Sin asignar') branch_names,
+        1 in_branch FROM products p ORDER BY p.name,p.tone`);
     }
     const branch = await scopedBranchId(user, branchId);
     return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE(bs.stock,0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,CASE WHEN COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=? AND m.product_id=p.id) THEN 1 ELSE 0 END in_branch FROM products p LEFT JOIN branch_stock bs ON bs.product_id=p.id AND bs.branch_id=? ORDER BY p.name,p.tone', [branch, branch]);
