@@ -1,4 +1,10 @@
 {
   "deviceId": "9e64b906-5fd2-4884-8c04-aebae016c897",
-  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAQIoGzwJ/bWQAncuntQEdmYHmXwUdgqTXDhNp4rMBMQU=\n-----END PUBLIC KEY-----\n"
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAQIoGzwJ/bWQAncuntQEdmYHmXwUdgqTXDhNp4rMBMQU=\n-----END PUBLIC KEY-----\n",
+  "additionalDevices": [
+    {
+      "deviceId": "c0f06681-a413-4c7d-975a-568c0d550b8e",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJPMc54sej0Bfx38LsBPiKfvPgyjlw5PzyeZwoZDf2rU=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
 }
