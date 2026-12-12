@@ -624,11 +624,11 @@ function initHandlers() {
     if (branchId === 'all') {
       requireAdmin();
       return await rows(`SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE((SELECT SUM(bs.stock) FROM branch_stock bs WHERE bs.product_id=p.id AND bs.branch_id IN (SELECT id FROM branches WHERE active=1)),0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,
-        COALESCE((SELECT GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') FROM branches b LEFT JOIN branch_stock bs ON bs.branch_id=b.id AND bs.product_id=p.id WHERE b.active=1 AND (COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=b.id AND m.product_id=p.id))),'Sin asignar') branch_names,
+        COALESCE((SELECT GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') FROM branches b LEFT JOIN branch_stock bs ON bs.branch_id=b.id AND bs.product_id=p.id WHERE b.active=1 AND ((b.is_default=1 AND bs.product_id IS NOT NULL) OR COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=b.id AND m.product_id=p.id))),'Sin asignar') branch_names,
         1 in_branch FROM products p ORDER BY p.name,p.tone`);
     }
     const branch = await scopedBranchId(user, branchId);
-    return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE(bs.stock,0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,CASE WHEN COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=? AND m.product_id=p.id) THEN 1 ELSE 0 END in_branch FROM products p LEFT JOIN branch_stock bs ON bs.product_id=p.id AND bs.branch_id=? ORDER BY p.name,p.tone', [branch, branch]);
+    return await rows('SELECT p.id,p.name,p.category,p.sku,p.price,COALESCE(bs.stock,0) stock,p.low_stock,p.color,p.brand,p.tone,p.tone_code,p.barcode,p.source_code,p.unit_measure,p.discount_percent,CASE WHEN ((SELECT is_default FROM branches WHERE id=?)=1 AND bs.product_id IS NOT NULL) OR COALESCE(bs.stock,0)<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=? AND m.product_id=p.id) THEN 1 ELSE 0 END in_branch FROM products p LEFT JOIN branch_stock bs ON bs.product_id=p.id AND bs.branch_id=? ORDER BY p.name,p.tone', [branch, branch, branch]);
   });
   ipcMain.handle('products:import', async (_e, payload) => {
     const user = requireAdmin(),
@@ -1742,7 +1742,7 @@ function initHandlers() {
         count: cut.transactions
       };
     const unitsSold = (await rows("SELECT COALESCE(SUM(si.quantity),0) units FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now','localtime') AND s.status='completed' AND s.branch_id=?", [branch]))[0].units;
-    const low = (await rows('SELECT COUNT(*) count FROM products p JOIN branch_stock bs ON bs.product_id=p.id WHERE bs.branch_id=? AND bs.stock<=p.low_stock AND (bs.stock<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=bs.branch_id AND m.product_id=p.id))', [branch]))[0].count;
+    const low = (await rows('SELECT COUNT(*) count FROM products p JOIN branch_stock bs ON bs.product_id=p.id JOIN branches b ON b.id=bs.branch_id WHERE bs.branch_id=? AND bs.stock<=p.low_stock AND (b.is_default=1 OR bs.stock<>0 OR EXISTS(SELECT 1 FROM stock_movements m WHERE m.branch_id=bs.branch_id AND m.product_id=p.id))', [branch]))[0].count;
     const recent = (await listSales({
       branchId: branch,
       from: day,
