@@ -1228,7 +1228,7 @@ function initHandlers() {
       salesParams.push(to);
     }
     const salesWhere = salesConditions.join(' AND '),
-      productRows = await rows('SELECT COALESCE(p.source_code,p.sku,si.product_sku,\'\') code,COALESCE(si.product_name,p.name,\'Producto\') product,COALESCE(p.brand,\'\') brand,SUM(si.quantity) quantity,COALESCE(p.unit_measure,\'pzas.\') unit_measure,CASE WHEN SUM(si.quantity)=0 THEN 0 ELSE SUM(si.quantity*si.price)/SUM(si.quantity) END unit_price,SUM(si.quantity*si.price) total FROM sale_items si JOIN sales s ON s.id=si.sale_id LEFT JOIN products p ON p.id=si.product_id WHERE ' + salesWhere + ' GROUP BY COALESCE(p.id,si.id),COALESCE(si.product_name,p.name,\'Producto\'),COALESCE(p.unit_measure,\'pzas.\') ORDER BY product', salesParams);
+      productRows = await rows('SELECT MAX(COALESCE(NULLIF(p.source_code,\'\'),NULLIF(p.sku,\'\'),NULLIF(si.product_sku,\'\'),\'\')) code,MIN(TRIM(COALESCE(NULLIF(si.product_name,\'\'),p.name,\'Producto\'))) product,MAX(COALESCE(p.brand,\'\')) brand,SUM(si.quantity) quantity,MAX(COALESCE(p.unit_measure,\'pzas.\')) unit_measure,CASE WHEN SUM(si.quantity)=0 THEN 0 ELSE SUM(si.quantity*si.price)/SUM(si.quantity) END unit_price,SUM(si.quantity*si.price) total FROM sale_items si JOIN sales s ON s.id=si.sale_id LEFT JOIN products p ON p.id=si.product_id WHERE ' + salesWhere + ' GROUP BY LOWER(TRIM(COALESCE(NULLIF(si.product_name,\'\'),p.name,\'Producto\'))) ORDER BY product', salesParams);
     const refundConditions = ['r.branch_id=?'],
       refundParams = [branch];
     if (from) {
