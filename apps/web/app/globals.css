@@ -617,3 +617,9 @@
  .register-item-total:before{content:'Importe ';font-size:11px;font-weight:400;color:var(--muted)}
  .date-calendar{max-height:calc(100dvh - 16px);overflow-y:auto}
 }
+.modal-backdrop>.report-preview-modal{overflow:hidden}
+.report-preview-modal .report-preview-table{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+.report-preview-modal .modal-head,.report-preview-modal .modal-actions{flex-shrink:0}
+.report-preview-total{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 4px 4px;border-top:1px solid var(--line);color:var(--ink)}
+.report-preview-total span{font-size:12px;font-weight:600}
+.report-preview-total strong{font-size:18px;text-align:right}
