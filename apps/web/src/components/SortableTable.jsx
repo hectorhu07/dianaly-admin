@@ -56,15 +56,21 @@ export default function SortableTable({children,...props}) {
   const sortedHead=React.cloneElement(header,{},[sortedHeader,...headerRows.slice(1)]);
   const rows=React.Children.toArray(body.props.children);
   const ordinary=rows.filter(row=>row?.type==='tr'&&row.props.className!=='report-total-row'&&!React.Children.toArray(row.props.children).some(cell=>cell?.props?.className==='empty-table'));
-  const pinned=rows.filter(row=>!ordinary.includes(row));
+  const ordinarySet=new Set(ordinary);
+  const pinned=rows.filter(row=>!ordinarySet.has(row));
+  let orderedRows=ordinary;
   if(sort){
-    ordinary.sort((left,right)=>{
-      const a=sortableValue(React.Children.toArray(left.props.children)[sort.index]?.props?.children);
-      const b=sortableValue(React.Children.toArray(right.props.children)[sort.index]?.props?.children);
-      const comparison=a.type==='number'&&b.type==='number'?a.value-b.value:String(a.value).localeCompare(String(b.value),'es-MX',{numeric:true,sensitivity:'base'});
-      return (sort.direction==='desc'?-1:1)*comparison;
-    });
+    // Compute each cell's sort value once instead of on every comparison.
+    const collator=new Intl.Collator('es-MX',{numeric:true,sensitivity:'base'});
+    const direction=sort.direction==='desc'?-1:1;
+    orderedRows=ordinary.map(row=>({row,key:sortableValue(React.Children.toArray(row.props.children)[sort.index]?.props?.children)}))
+      .sort((left,right)=>{
+        const a=left.key,b=right.key;
+        const comparison=a.type==='number'&&b.type==='number'?a.value-b.value:collator.compare(String(a.value),String(b.value));
+        return direction*comparison;
+      })
+      .map(entry=>entry.row);
   }
-  const sortedBody=React.cloneElement(body,{},[...ordinary,...pinned]);
+  const sortedBody=React.cloneElement(body,{},[...orderedRows,...pinned]);
   return <table {...props}>{sections.map(section=>section===header?sortedHead:section===body?sortedBody:section)}</table>;
 }
