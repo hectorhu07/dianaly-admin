@@ -56,5 +56,7 @@
   "addCreditPayment": "credits:payment:add",
   "addCreditProducts": "credits:products:add",
   "getDashboard": "dashboard:get",
-  "confirmRecoveredAccount": "recovery:confirm-account"
+  "confirmRecoveredAccount": "recovery:confirm-account",
+  "getSyncActivity": "sync:activity",
+  "renameSyncDevice": "sync:device:rename"
 }

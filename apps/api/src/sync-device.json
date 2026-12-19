@@ -5,6 +5,10 @@
     {
       "deviceId": "c0f06681-a413-4c7d-975a-568c0d550b8e",
       "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAJPMc54sej0Bfx38LsBPiKfvPgyjlw5PzyeZwoZDf2rU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "deviceId": "07910aab-a1f8-40b8-be32-1fb207e158f9",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEApaDtXlcAlLKjorxFOaMb9SHKomqbmwn82n8k94f2rWA=\n-----END PUBLIC KEY-----\n"
     }
   ]
 }

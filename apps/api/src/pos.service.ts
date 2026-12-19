@@ -4,16 +4,19 @@ import { validateInput } from './validate';
 const { pool, configure, context } = require('./database/mysql.cjs');
 const {claimSeries,releaseSeries}=require('./database/folios.cjs');
 const replication=require('./database/replication.cjs');
+const syncActivity=require('./database/sync-activity.cjs');
 const { handlers, publicUser } = require('./domain/pos.cjs');
-const readOperations=new Set(['auth:session','branches:list','customers:list','customers:history','products:list','sales:detail','sales:list','sales:cut','sales:cut:movements','layaways:list','layaways:detail','layaways:receipt','credits:list','credits:detail','movements:list','users:list','returns:list','reports:get','reports:dataset','dashboard:get','payments:detail','web:receipt','web:payment-receipt','sync:state','sync:summary','sync:snapshot']);
+const readOperations=new Set(['auth:session','branches:list','customers:list','customers:history','products:list','sales:detail','sales:list','sales:cut','sales:cut:movements','layaways:list','layaways:detail','layaways:receipt','credits:list','credits:detail','movements:list','users:list','returns:list','reports:get','reports:dataset','dashboard:get','payments:detail','web:receipt','web:payment-receipt','sync:state','sync:summary','sync:snapshot','sync:activity']);
 @Injectable()
 export class PosService {
  private readonly logger = new Logger(PosService.name);
+ // The Sincronización page is informative: a failure recording it must never block a register's sync.
+ private async trackSync(connection:any,deviceId:string|undefined,inserted:any[]|null){try{await syncActivity.touch(connection,deviceId,{uploaded:!!inserted});if(inserted)await syncActivity.recordArrivals(connection,deviceId,inserted);}catch(error:any){this.logger.warn('No se registró la actividad de sincronización: '+(error?.message||error));}}
  async health() { await pool.query('SELECT 1'); return {status:'ok',database:'mysql'}; }
  async syncInfo(){const [rows]=await pool.query('SELECT server_id,revision,reset_epoch,updated_at FROM web_sync_state WHERE id=1');return {...rows[0],protocol:1};}
  async invoke(operation:string,data:any,token?:string,requestKey?:string,expectedServerId?:string,terminal?:{deviceId:string},trustedDevice=false) {
   validateInput(operation,data);
-  if(!handlers.has(operation)&&!['sync:state','sync:summary','sync:claim-series','sync:release-series','sync:snapshot','sync:apply'].includes(operation)) throw new NotFoundException('Operación no disponible.');
+  if(!handlers.has(operation)&&!['sync:state','sync:summary','sync:claim-series','sync:release-series','sync:snapshot','sync:apply','sync:activity','sync:device:rename'].includes(operation)) throw new NotFoundException('Operación no disponible.');
   if(operation==='auth:login'&&(!data||typeof data.username!=='string'||typeof data.password!=='string'||data.username.length>64||data.password.length>256))throw new BadRequestException('Revisa tus datos de acceso.');
   const connection=await pool.getConnection();
   let begun=false;
@@ -43,8 +46,10 @@ export class PosService {
     for(const item of data.items||[]){if(!item.custom){const [exists]=await connection.query('SELECT id FROM products WHERE id=?',[Number(item.id)]);if(!exists.length){item.custom=true;item.name=String(item.name||'Producto histórico');}}}
    }
    let result:any;
-   if(operation==='sync:snapshot')result=await replication.snapshot(connection);
-   else if(operation==='sync:apply'){try{result=await replication.apply(connection,data?.changes);}catch(error:any){if(error.message?.startsWith('Conflicto de sincronización'))throw new ConflictException(error.message);throw error;}}
+   if(operation==='sync:snapshot'){result=await replication.snapshot(connection);if(trustedDevice)await this.trackSync(connection,terminal?.deviceId,null);}
+   else if(operation==='sync:apply'){const inserted:any[]=[];try{result=await replication.apply(connection,data?.changes,inserted);}catch(error:any){if(error.message?.startsWith('Conflicto de sincronización'))throw new ConflictException(error.message);throw error;}if(trustedDevice)await this.trackSync(connection,terminal?.deviceId,inserted);}
+   else if(operation==='sync:activity'){if(user.role!=='admin')throw new ForbiddenException('Esta acción requiere administración.');result=await syncActivity.activity(connection);}
+   else if(operation==='sync:device:rename'){if(user.role!=='admin')throw new ForbiddenException('Esta acción requiere administración.');try{result=await syncActivity.renameDevice(connection,data?.deviceId,data?.name);}catch(error:any){throw new BadRequestException(error.message);}}
    else if(operation==='sync:claim-series')result=await context.run(store,()=>claimSeries(data?.branchId,terminal?.deviceId,user));
    else if(operation==='sync:release-series')result=await context.run(store,()=>releaseSeries(data?.branchId,terminal?.deviceId,data?.next,user));
    else if(operation==='sync:state')result=(await connection.query('SELECT server_id,revision,updated_at FROM web_sync_state WHERE id=1'))[0][0];

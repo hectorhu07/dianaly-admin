@@ -27,7 +27,7 @@ async function snapshot(db){
  return result;
 }
 
-async function apply(db,changes){
+async function apply(db,changes,inserted=null){
  if(!Array.isArray(changes)||changes.length>5000)throw new Error('Lote de sincronización inválido.');
  await db.query('SET FOREIGN_KEY_CHECKS=0');
  try{
@@ -43,7 +43,7 @@ async function apply(db,changes){
    if(pk.some((name,index)=>String(row[name])!==String(values[index])))throw new Error('La clave de la fila no coincide.');
    if(names.some(name=>!Object.hasOwn(row,name)))throw new Error('Faltan columnas de la fila.');
    if(current){const updated=names.filter(name=>!pk.includes(name));await db.query('UPDATE '+ident(table.name)+' SET '+updated.map(name=>ident(name)+'=?').join(',')+' WHERE '+clause,[...updated.map(name=>row[name]),...values]);}
-   else await db.query('INSERT INTO '+ident(table.name)+' ('+names.map(ident).join(',')+') VALUES ('+names.map(()=>'?').join(',')+')',names.map(name=>row[name]));
+   else{await db.query('INSERT INTO '+ident(table.name)+' ('+names.map(ident).join(',')+') VALUES ('+names.map(()=>'?').join(',')+')',names.map(name=>row[name]));inserted?.push({table:table.name,key:change.key});}
   }
   for(const table of tables)for(const fk of table.fks){
    if(!byName.has(fk.table))continue;
