@@ -58,5 +58,6 @@
   "getDashboard": "dashboard:get",
   "confirmRecoveredAccount": "recovery:confirm-account",
   "getSyncActivity": "sync:activity",
-  "renameSyncDevice": "sync:device:rename"
+  "renameSyncDevice": "sync:device:rename",
+  "getAnalytics": "analytics:overview"
 }

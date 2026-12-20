@@ -5,8 +5,9 @@ const { pool, configure, context } = require('./database/mysql.cjs');
 const {claimSeries,releaseSeries}=require('./database/folios.cjs');
 const replication=require('./database/replication.cjs');
 const syncActivity=require('./database/sync-activity.cjs');
+const analytics=require('./domain/analytics.cjs');
 const { handlers, publicUser } = require('./domain/pos.cjs');
-const readOperations=new Set(['auth:session','branches:list','customers:list','customers:history','products:list','sales:detail','sales:list','sales:cut','sales:cut:movements','layaways:list','layaways:detail','layaways:receipt','credits:list','credits:detail','movements:list','users:list','returns:list','reports:get','reports:dataset','dashboard:get','payments:detail','web:receipt','web:payment-receipt','sync:state','sync:summary','sync:snapshot','sync:activity']);
+const readOperations=new Set(['auth:session','branches:list','customers:list','customers:history','products:list','sales:detail','sales:list','sales:cut','sales:cut:movements','layaways:list','layaways:detail','layaways:receipt','credits:list','credits:detail','movements:list','users:list','returns:list','reports:get','reports:dataset','dashboard:get','payments:detail','web:receipt','web:payment-receipt','sync:state','sync:summary','sync:snapshot','sync:activity','analytics:overview']);
 @Injectable()
 export class PosService {
  private readonly logger = new Logger(PosService.name);
@@ -16,7 +17,7 @@ export class PosService {
  async syncInfo(){const [rows]=await pool.query('SELECT server_id,revision,reset_epoch,updated_at FROM web_sync_state WHERE id=1');return {...rows[0],protocol:1};}
  async invoke(operation:string,data:any,token?:string,requestKey?:string,expectedServerId?:string,terminal?:{deviceId:string},trustedDevice=false) {
   validateInput(operation,data);
-  if(!handlers.has(operation)&&!['sync:state','sync:summary','sync:claim-series','sync:release-series','sync:snapshot','sync:apply','sync:activity','sync:device:rename'].includes(operation)) throw new NotFoundException('Operación no disponible.');
+  if(!handlers.has(operation)&&!['sync:state','sync:summary','sync:claim-series','sync:release-series','sync:snapshot','sync:apply','sync:activity','sync:device:rename','analytics:overview'].includes(operation)) throw new NotFoundException('Operación no disponible.');
   if(operation==='auth:login'&&(!data||typeof data.username!=='string'||typeof data.password!=='string'||data.username.length>64||data.password.length>256))throw new BadRequestException('Revisa tus datos de acceso.');
   const connection=await pool.getConnection();
   let begun=false;
@@ -49,6 +50,7 @@ export class PosService {
    if(operation==='sync:snapshot'){result=await replication.snapshot(connection);if(trustedDevice)await this.trackSync(connection,terminal?.deviceId,null);}
    else if(operation==='sync:apply'){const inserted:any[]=[];try{result=await replication.apply(connection,data?.changes,inserted);}catch(error:any){if(error.message?.startsWith('Conflicto de sincronización'))throw new ConflictException(error.message);throw error;}if(trustedDevice)await this.trackSync(connection,terminal?.deviceId,inserted);}
    else if(operation==='sync:activity'){if(user.role!=='admin')throw new ForbiddenException('Esta acción requiere administración.');result=await syncActivity.activity(connection);}
+   else if(operation==='analytics:overview'){if(user.role!=='admin')throw new ForbiddenException('Esta acción requiere administración.');const days=data?.days==='all'?'all':Number(data?.days||30);if(days!=='all'&&![7,30,90,365].includes(days))throw new BadRequestException('Periodo no válido.');const branchId=data?.branchId==null||data?.branchId==='all'?null:Number(data.branchId);if(branchId!==null&&!Number.isInteger(branchId))throw new BadRequestException('Sucursal no válida.');result=analytics.analyze(await analytics.load(connection),{days,branchId});}
    else if(operation==='sync:device:rename'){if(user.role!=='admin')throw new ForbiddenException('Esta acción requiere administración.');try{result=await syncActivity.renameDevice(connection,data?.deviceId,data?.name);}catch(error:any){throw new BadRequestException(error.message);}}
    else if(operation==='sync:claim-series')result=await context.run(store,()=>claimSeries(data?.branchId,terminal?.deviceId,user));
    else if(operation==='sync:release-series')result=await context.run(store,()=>releaseSeries(data?.branchId,terminal?.deviceId,data?.next,user));
